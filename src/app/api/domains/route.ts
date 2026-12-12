@@ -1,6 +1,27 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createRun, listDomains } from "@/db/repo";
 import { jsonError, requireSession } from "@/lib/auth/server";
+import { USER_AGENT } from "@/lib/pipeline/http";
+
+/**
+ * If brightedge.com redirects to www.brightedge.com (or the reverse), crawl the host the site actually serves.
+ * Only www/bare switches are accepted; any other redirect keeps the typed host.
+ */
+async function canonicalHost(hostname: string): Promise<string> {
+  try {
+    const res = await fetch(`https://${hostname}/`, {
+      method: "HEAD",
+      redirect: "follow",
+      headers: { "user-agent": USER_AGENT },
+      signal: AbortSignal.timeout(8000),
+    });
+    const final = new URL(res.url).hostname.toLowerCase();
+    const bare = (h: string) => h.replace(/^www\./, "");
+    return bare(final) === bare(hostname) ? final : hostname;
+  } catch {
+    return hostname;
+  }
+}
 
 export async function GET(req: NextRequest) {
   const s = await requireSession(req);
@@ -35,6 +56,7 @@ export async function POST(req: NextRequest) {
       }
     });
 
+  hostname = await canonicalHost(hostname);
   const brandName = body?.brandName?.trim() || hostname.replace(/^www\./, "").split(".")[0];
   const ids = await createRun({ hostname, brandName, seedUrls, createdBy: s.email });
   return NextResponse.json(ids);

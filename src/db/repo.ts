@@ -213,7 +213,12 @@ export async function createRun(opts: {
   pageLimit?: number;
 }): Promise<{ domainId: string; runId: string }> {
   const d = db();
-  const [existing] = await d.select().from(t.domains).where(eq(t.domains.hostname, opts.hostname));
+  // brightedge.com and www.brightedge.com are the same site: reuse the existing domain either way
+  const bare = opts.hostname.replace(/^www\./, "");
+  const [existing] = await d
+    .select()
+    .from(t.domains)
+    .where(inArray(t.domains.hostname, [bare, `www.${bare}`]));
   const domainId = existing?.id ?? crypto.randomUUID();
   if (!existing) {
     await d.insert(t.domains).values({ id: domainId, hostname: opts.hostname, brandName: opts.brandName, createdBy: opts.createdBy });

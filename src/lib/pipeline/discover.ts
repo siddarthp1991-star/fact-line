@@ -84,7 +84,7 @@ export async function discover(hostname: string, pageLimit: number): Promise<Dis
     $("a[href]").each((_, a) => {
       try {
         const u = new URL($(a).attr("href")!, origin);
-        if (u.hostname === hostname) urls.set(u.origin + u.pathname, null);
+        if (u.hostname.replace(/^www\./, "") === hostname.replace(/^www\./, "")) urls.set(u.origin + u.pathname, null);
       } catch {}
     });
   }
