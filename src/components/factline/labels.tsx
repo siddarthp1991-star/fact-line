@@ -101,6 +101,7 @@ export function FactStatusBadge({ status }: { status: FactStatus }) {
 
 export function FetchStatusBadge({ status }: { status: FetchStatus }) {
   const map: Record<FetchStatus, { label: string; variant: Variant }> = {
+    pending: { label: "Queued", variant: "info" },
     fetched: { label: "Included", variant: "ok" },
     skipped: { label: "Skipped", variant: "muted" },
     failed: { label: "Failed", variant: "danger" },

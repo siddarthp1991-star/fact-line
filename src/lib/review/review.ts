@@ -88,7 +88,7 @@ function decision(
   now: string,
 ): Decision {
   return {
-    id: `dec_${b.decisions.length + 1}_${now}`,
+    id: `${b.run.id}:dec_${b.decisions.length + 1}_${now}`,
     runId: b.run.id,
     issueId,
     actor,
@@ -382,7 +382,7 @@ export function generateTasks(b: RunBundle, issue: Issue, now: string): UpdateTa
     const base = {
       id: `task_${issue.id}_${c.id}`,
       runId: b.run.id,
-      factId: `fact_${issue.metricKey}`,
+      factId: b.facts.find((f) => f.metricKey === issue.metricKey)?.id ?? `${b.run.id}:fact_${issue.metricKey}`,
       issueId: issue.id,
       sourceId: src.id,
       url: src.url,

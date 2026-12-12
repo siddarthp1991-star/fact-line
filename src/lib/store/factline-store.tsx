@@ -1,23 +1,23 @@
 "use client";
 
 /**
- * Client-side state for the UI shell (build step 1: local state, no DB yet).
- * Review actions are persisted to localStorage as a convenience only; the
- * database replaces this in step 3.
+ * Client state backed by the API. Review actions are applied optimistically
+ * with the same pure functions the server uses, then replaced by the server's
+ * result (or rolled back with an error toast).
  */
 import * as React from "react";
-import type { Domain, RunBundle, UpdateTaskStatus } from "@/lib/model/types";
-import { SAMPLE_BUNDLE } from "@/data/sample-brightedge";
-import {
-  approveResolution,
-  CURRENT_USER,
-  proposeResolution,
-  reopenIssue,
-  setTaskStatus,
-  type ResolutionInput,
-} from "@/lib/review/review";
+import { toast } from "sonner";
+import type { CrawlRun, Domain, RunBundle, UpdateTaskStatus } from "@/lib/model/types";
+import type { Session } from "@/lib/auth/session";
+import { approveResolution, proposeResolution, reopenIssue, setTaskStatus, type ResolutionInput } from "@/lib/review/review";
 
-const STORAGE_KEY = "factline:review-state:v1";
+export interface DomainSummary {
+  domain: Domain;
+  runs: CrawlRun[]; // newest first
+  openIssues: number;
+  highIssues: number;
+  claims: number;
+}
 
 export type DrawerTarget =
   | { kind: "claim"; domainId: string; id: string }
@@ -25,131 +25,186 @@ export type DrawerTarget =
   | { kind: "metric"; domainId: string; id: string };
 
 interface State {
-  /** One bundle per domain (latest run). Run history arrives with the database. */
-  bundles: Record<string, RunBundle>;
-  order: string[];
+  me: Session | null;
+  domains: DomainSummary[] | null; // null while loading
+  domainsError: string | null;
+  bundles: Record<string, RunBundle>; // by run id
+  bundleErrors: Record<string, string>;
+  selectedRun: Record<string, string>; // domain id -> run id
   drawer: DrawerTarget | null;
-  /** True once saved state (if any) has been loaded from this browser */
-  ready: boolean;
 }
 
 type Action =
-  | { type: "hydrate"; bundles?: Record<string, RunBundle>; order?: string[] }
-  | { type: "update"; domainId: string; fn: (b: RunBundle) => RunBundle }
-  | { type: "addDomain"; bundle: RunBundle }
-  | { type: "drawer"; target: DrawerTarget | null }
-  | { type: "reset" };
+  | { type: "me"; me: Session | null }
+  | { type: "domains"; domains: DomainSummary[] | null; error?: string | null }
+  | { type: "bundle"; bundle: RunBundle }
+  | { type: "bundleError"; runId: string; error: string }
+  | { type: "select"; domainId: string; runId: string }
+  | { type: "drawer"; target: DrawerTarget | null };
 
-function initialState(): State {
-  return {
-    bundles: { [SAMPLE_BUNDLE.domain.id]: SAMPLE_BUNDLE },
-    order: [SAMPLE_BUNDLE.domain.id],
-    drawer: null,
-    ready: true,
-  };
+function reducer(state: State, a: Action): State {
+  switch (a.type) {
+    case "me":
+      return { ...state, me: a.me };
+    case "domains":
+      return { ...state, domains: a.domains, domainsError: a.error ?? null };
+    case "bundle": {
+      const { [a.bundle.run.id]: _drop, ...bundleErrors } = state.bundleErrors;
+      return { ...state, bundles: { ...state.bundles, [a.bundle.run.id]: a.bundle }, bundleErrors };
+    }
+    case "bundleError":
+      return { ...state, bundleErrors: { ...state.bundleErrors, [a.runId]: a.error } };
+    case "select":
+      return { ...state, selectedRun: { ...state.selectedRun, [a.domainId]: a.runId } };
+    case "drawer":
+      return { ...state, drawer: a.target };
+  }
 }
 
-function reducer(state: State, action: Action): State {
-  switch (action.type) {
-    case "hydrate":
-      return {
-        ...state,
-        bundles: action.bundles ?? state.bundles,
-        order: action.order ?? state.order,
-        ready: true,
-      };
-    case "update": {
-      const b = state.bundles[action.domainId];
-      if (!b) return state;
-      return { ...state, bundles: { ...state.bundles, [action.domainId]: action.fn(b) } };
-    }
-    case "addDomain":
-      return {
-        ...state,
-        bundles: { ...state.bundles, [action.bundle.domain.id]: action.bundle },
-        order: [...state.order, action.bundle.domain.id],
-      };
-    case "drawer":
-      return { ...state, drawer: action.target };
-    case "reset":
-      return initialState();
+async function api<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    ...init,
+    headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
+    cache: "no-store",
+  });
+  if (res.status === 401) {
+    // Full reload on purpose: drop all client state when the session has ended
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+    throw new Error("Sign in required");
   }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((body as { error?: string }).error ?? `Request failed (${res.status})`);
+  return body as T;
 }
 
 interface Store {
   state: State;
   domains: Domain[];
+  summary: (domainId: string) => DomainSummary | undefined;
+  /** Run currently shown for a domain (selected, else latest) */
+  runIdFor: (domainId: string) => string | null;
   bundle: (domainId: string) => RunBundle | undefined;
+  refreshDomains: () => Promise<void>;
+  loadBundle: (runId: string) => Promise<RunBundle | null>;
+  selectRun: (domainId: string, runId: string) => void;
+  startCrawl: (hostname: string, brandName: string, seedUrls: string[]) => Promise<{ domainId: string; runId: string }>;
   propose: (domainId: string, issueId: string, input: ResolutionInput) => void;
   approve: (domainId: string, issueId: string) => void;
   reopen: (domainId: string, issueId: string) => void;
   setTask: (domainId: string, taskId: string, status: UpdateTaskStatus) => void;
-  addDomain: (hostname: string, brandName: string) => string;
   openDrawer: (target: DrawerTarget) => void;
   closeDrawer: () => void;
-  reset: () => void;
+  logout: () => Promise<void>;
 }
 
 const Ctx = React.createContext<Store | null>(null);
 
 export function FactlineProvider({ children }: { children: React.ReactNode }) {
-  const [state, dispatch] = React.useReducer(reducer, undefined, () => ({ ...initialState(), ready: false }));
-  const hydrated = React.useRef(false);
+  const [state, dispatch] = React.useReducer(reducer, {
+    me: null,
+    domains: null,
+    domainsError: null,
+    bundles: {},
+    bundleErrors: {},
+    selectedRun: {},
+    drawer: null,
+  });
+  const stateRef = React.useRef(state);
+  React.useLayoutEffect(() => {
+    stateRef.current = state;
+  });
 
-  // Load saved review state after mount (server render always starts from the sample).
-  React.useEffect(() => {
+  const refreshDomains = React.useCallback(async () => {
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const saved = JSON.parse(raw) as Pick<State, "bundles" | "order">;
-        if (saved?.bundles && Array.isArray(saved.order) && saved.order.every((id) => saved.bundles[id])) {
-          dispatch({ type: "hydrate", bundles: saved.bundles, order: saved.order });
-        }
-      }
-    } catch {
-      // Storage unavailable or corrupt: keep the sample state.
+      dispatch({ type: "domains", domains: await api<DomainSummary[]>("/api/domains") });
+    } catch (e) {
+      dispatch({ type: "domains", domains: stateRef.current.domains ?? [], error: (e as Error).message });
     }
-    dispatch({ type: "hydrate" });
-    hydrated.current = true;
+  }, []);
+
+  const loadBundle = React.useCallback(async (runId: string) => {
+    try {
+      const b = await api<RunBundle>(`/api/runs/${runId}`);
+      dispatch({ type: "bundle", bundle: b });
+      return b;
+    } catch (e) {
+      dispatch({ type: "bundleError", runId, error: (e as Error).message });
+      return null;
+    }
   }, []);
 
   React.useEffect(() => {
-    if (!hydrated.current) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ bundles: state.bundles, order: state.order }));
-    } catch {
-      // Ignore quota / privacy-mode errors.
-    }
-  }, [state.bundles, state.order]);
+    api<Session>("/api/auth/me")
+      .then((me) => dispatch({ type: "me", me }))
+      .catch(() => {});
+    refreshDomains();
+  }, [refreshDomains]);
 
   const store = React.useMemo<Store>(() => {
-    const now = () => new Date().toISOString();
-    const update = (domainId: string, fn: (b: RunBundle) => RunBundle) => dispatch({ type: "update", domainId, fn });
+    const summary = (domainId: string) => state.domains?.find((d) => d.domain.id === domainId);
+    const runIdFor = (domainId: string) => state.selectedRun[domainId] ?? summary(domainId)?.domain.latestRunId ?? null;
+
+    /** Optimistic review action: apply locally, send, then trust the server's bundle. */
+    const review = (
+      domainId: string,
+      local: (b: RunBundle, actor: string, now: string) => RunBundle,
+      payload: Record<string, unknown>,
+    ) => {
+      const runId = runIdFor(domainId);
+      const before = runId ? stateRef.current.bundles[runId] : undefined;
+      if (!runId || !before) return;
+      const actor = stateRef.current.me?.email ?? "you";
+      dispatch({ type: "bundle", bundle: local(before, actor, new Date().toISOString()) });
+      api<RunBundle>(`/api/runs/${runId}/review`, { method: "POST", body: JSON.stringify(payload) })
+        .then((b) => {
+          dispatch({ type: "bundle", bundle: b });
+          refreshDomains();
+        })
+        .catch((e: Error) => {
+          dispatch({ type: "bundle", bundle: before });
+          toast.error(e.message);
+        });
+    };
+
     return {
       state,
-      domains: state.order.map((id) => state.bundles[id].domain),
-      bundle: (domainId) => state.bundles[domainId],
-      propose: (domainId, issueId, input) =>
-        update(domainId, (b) => proposeResolution(b, issueId, input, CURRENT_USER, now())),
-      approve: (domainId, issueId) => update(domainId, (b) => approveResolution(b, issueId, CURRENT_USER, now())),
-      reopen: (domainId, issueId) => update(domainId, (b) => reopenIssue(b, issueId, CURRENT_USER, now())),
-      setTask: (domainId, taskId, status) =>
-        update(domainId, (b) => setTaskStatus(b, taskId, status, CURRENT_USER, now())),
-      addDomain: (hostname, brandName) => {
-        const bundle = failedRunBundle(hostname, brandName, now());
-        dispatch({ type: "addDomain", bundle });
-        return bundle.domain.id;
+      domains: (state.domains ?? []).map((d) => d.domain),
+      summary,
+      runIdFor,
+      bundle: (domainId) => {
+        const id = runIdFor(domainId);
+        return id ? state.bundles[id] : undefined;
       },
+      refreshDomains,
+      loadBundle,
+      selectRun: (domainId, runId) => dispatch({ type: "select", domainId, runId }),
+      startCrawl: async (hostname, brandName, seedUrls) => {
+        const ids = await api<{ domainId: string; runId: string }>("/api/domains", {
+          method: "POST",
+          body: JSON.stringify({ hostname, brandName, seedUrls }),
+        });
+        await refreshDomains();
+        dispatch({ type: "select", domainId: ids.domainId, runId: ids.runId });
+        return ids;
+      },
+      propose: (domainId, issueId, input) =>
+        review(domainId, (b, actor, now) => proposeResolution(b, issueId, input, actor, now), { action: "propose", issueId, input }),
+      approve: (domainId, issueId) =>
+        review(domainId, (b, actor, now) => approveResolution(b, issueId, actor, now), { action: "approve", issueId }),
+      reopen: (domainId, issueId) =>
+        review(domainId, (b, actor, now) => reopenIssue(b, issueId, actor, now), { action: "reopen", issueId }),
+      setTask: (domainId, taskId, status) =>
+        review(domainId, (b, actor, now) => setTaskStatus(b, taskId, status, actor, now), { action: "task", taskId, status }),
       openDrawer: (target) => dispatch({ type: "drawer", target }),
       closeDrawer: () => dispatch({ type: "drawer", target: null }),
-      reset: () => {
-        try {
-          window.localStorage.removeItem(STORAGE_KEY);
-        } catch {}
-        dispatch({ type: "reset" });
+      logout: async () => {
+        await fetch("/api/auth/logout", { method: "POST" });
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.assign("/login");
       },
     };
-  }, [state]);
+  }, [state, refreshDomains, loadBundle]);
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
 }
@@ -160,46 +215,42 @@ export function useFactline(): Store {
   return s;
 }
 
+const TERMINAL = new Set(["complete", "failed"]);
+
 /**
- * The live crawler is not wired up in this build. Adding a domain records a
- * run that failed for that reason, so the failure state is visible and honest.
+ * Drives a running crawl: calls the step endpoint until the run finishes,
+ * reloading the bundle after each step. Stops when the component unmounts;
+ * the run resumes from the same point next time someone opens it.
  */
-function failedRunBundle(hostname: string, brandName: string, now: string): RunBundle {
-  const id = crypto.randomUUID();
-  const runId = crypto.randomUUID();
-  return {
-    domain: {
-      id,
-      hostname,
-      brandName,
-      relationship: "own",
-      createdBy: CURRENT_USER,
-      createdAt: now,
-      latestRunId: runId,
-    },
-    run: {
-      id: runId,
-      domainId: id,
-      status: "failed",
-      dataMode: "live",
-      startedAt: now,
-      finishedAt: now,
-      pageLimit: 50,
-      pagesDiscovered: 0,
-      pagesIncluded: 0,
-      pagesSkipped: 0,
-      pagesFailed: 0,
-      pagesProcessed: 0,
-      claimsExtracted: 0,
-      claimsRejected: 0,
-      error: "The live crawler is not connected in this build yet. No pages were requested.",
-      createdBy: CURRENT_USER,
-    },
-    sources: [],
-    claims: [],
-    issues: [],
-    facts: [],
-    tasks: [],
-    decisions: [],
-  };
+export function useCrawlPoller(domainId: string, runId: string | null, status: string | undefined) {
+  const { loadBundle, refreshDomains } = useFactline();
+  React.useEffect(() => {
+    if (!runId || !status || TERMINAL.has(status)) return;
+    let stopped = false;
+    (async () => {
+      while (!stopped) {
+        try {
+          const res = await fetch(`/api/runs/${runId}/step`, { method: "POST" });
+          const body = (await res.json().catch(() => ({}))) as { status?: string; busy?: boolean; error?: string };
+          if (stopped) return;
+          const b = await loadBundle(runId);
+          if (!b || TERMINAL.has(b.run.status)) {
+            refreshDomains();
+            return;
+          }
+          if (!res.ok) {
+            toast.error(body.error ?? "Crawl step failed; retrying");
+            await new Promise((r) => setTimeout(r, 5000));
+          } else if (body.busy) {
+            await new Promise((r) => setTimeout(r, 4000));
+          }
+        } catch {
+          await new Promise((r) => setTimeout(r, 5000));
+        }
+      }
+    })();
+    return () => {
+      stopped = true;
+    };
+  }, [domainId, runId, status, loadBundle, refreshDomains]);
 }

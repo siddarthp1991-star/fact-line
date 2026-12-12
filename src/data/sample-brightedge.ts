@@ -336,3 +336,19 @@ const run: CrawlRun = {
 const { issues, facts, decisions } = analyze({ runId: RUN, subject: "BrightEdge", sources, claims, now: OBSERVED });
 
 export const SAMPLE_BUNDLE: RunBundle = { domain, run, sources, claims, issues, facts, tasks: [], decisions };
+
+/**
+ * Labelled off-site placeholders (T2 / T3) for a live BrightEdge run. Off-site
+ * sources are not crawled in the prototype; these mocked items show how they
+ * are compared against the website value. Fresh ids per run.
+ */
+export function offsitePlaceholders(runId: string): { sources: Source[]; claims: Claim[] } {
+  const offSources = sources.filter((s) => s.tier !== "T1_owned_web");
+  const idMap = new Map(offSources.map((s) => [s.id, crypto.randomUUID()]));
+  return {
+    sources: offSources.map((s) => ({ ...s, id: idMap.get(s.id)!, runId })),
+    claims: claims
+      .filter((c) => idMap.has(c.sourceId))
+      .map((c) => ({ ...c, id: crypto.randomUUID(), runId, sourceId: idMap.get(c.sourceId)! })),
+  };
+}

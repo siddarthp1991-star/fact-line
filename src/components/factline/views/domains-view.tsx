@@ -7,6 +7,9 @@ import { ChevronRight, Plus } from "lucide-react";
 import { useFactline } from "@/lib/store/factline-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "sonner";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -23,8 +26,9 @@ import { PageHeader } from "../page-header";
 import { formatDateTime } from "@/lib/utils";
 
 export function DomainsView() {
-  const { domains, state } = useFactline();
+  const { state } = useFactline();
   const router = useRouter();
+  const rows = state.domains;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 md:px-8">
@@ -49,10 +53,24 @@ export function DomainsView() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {domains.map((d) => {
-              const b = state.bundles[d.id];
-              const open = b.issues.filter((i) => i.status === "open" || i.status === "pending_approval");
-              const high = open.filter((i) => i.severity === "high").length;
+            {rows === null &&
+              Array.from({ length: 2 }).map((_, i) => (
+                <TableRow key={i}>
+                  <TableCell colSpan={8}>
+                    <Skeleton className="h-8" />
+                  </TableCell>
+                </TableRow>
+              ))}
+            {rows?.length === 0 && (
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
+                  {state.domainsError ? `Could not load domains: ${state.domainsError}` : "No domains yet. Add one to start a crawl."}
+                </TableCell>
+              </TableRow>
+            )}
+            {rows?.map(({ domain: d, runs, openIssues, highIssues, claims }) => {
+              const latest = runs.find((r) => r.id === d.latestRunId) ?? runs[0];
+              if (!latest) return null;
               return (
                 <TableRow key={d.id} className="cursor-pointer" onClick={() => router.push(`/domains/${d.id}`)}>
                   <TableCell>
@@ -62,17 +80,20 @@ export function DomainsView() {
                     <div className="text-xs text-muted-foreground">{d.brandName}</div>
                   </TableCell>
                   <TableCell>
-                    <DataModeBadge mode={b.run.dataMode} />
+                    <DataModeBadge mode={latest.dataMode} />
                   </TableCell>
-                  <TableCell className="text-muted-foreground">{formatDateTime(b.run.startedAt)}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {formatDateTime(latest.startedAt)}
+                    {runs.length > 1 && <div className="text-xs">{runs.length} runs</div>}
+                  </TableCell>
                   <TableCell>
-                    <RunStatusBadge status={b.run.status} />
+                    <RunStatusBadge status={latest.status} />
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{b.run.pagesIncluded}</TableCell>
-                  <TableCell className="text-right tabular-nums">{b.claims.length}</TableCell>
+                  <TableCell className="text-right tabular-nums">{latest.pagesIncluded}</TableCell>
+                  <TableCell className="text-right tabular-nums">{claims}</TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {open.length}
-                    {high > 0 && <span className="ml-1.5 text-xs text-danger">{high} high</span>}
+                    {openIssues}
+                    {highIssues > 0 && <span className="ml-1.5 text-xs text-danger">{highIssues} high</span>}
                   </TableCell>
                   <TableCell>
                     <ChevronRight className="size-4 text-muted-foreground" />
@@ -85,22 +106,24 @@ export function DomainsView() {
       </div>
 
       <p className="mt-4 text-xs text-muted-foreground">
-        The BrightEdge workspace uses hand-built sample data from the brief and public pages. It is labelled in every
-        view. Review decisions are saved in this browser only.
+        Runs marked “Sample data” are hand-built from the brief and public pages, not crawled; they are labelled in every
+        view. Live runs crawl up to 50 public pages and keep every earlier run for comparison.
       </p>
     </div>
   );
 }
 
 function AddDomainDialog() {
-  const { addDomain } = useFactline();
+  const { startCrawl } = useFactline();
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [host, setHost] = React.useState("");
   const [brand, setBrand] = React.useState("");
+  const [seeds, setSeeds] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     let hostname: string;
     try {
@@ -113,12 +136,25 @@ function AddDomainDialog() {
       setError("Enter a domain such as www.example.com");
       return;
     }
-    const id = addDomain(hostname, brand.trim() || hostname.replace(/^www\./, ""));
-    setOpen(false);
-    setHost("");
-    setBrand("");
-    setError(null);
-    router.push(`/domains/${id}/crawl`);
+    setBusy(true);
+    try {
+      const { domainId } = await startCrawl(
+        hostname,
+        brand.trim(),
+        seeds.split(/\s+/).map((s) => s.trim()).filter(Boolean),
+      );
+      setOpen(false);
+      setHost("");
+      setBrand("");
+      setSeeds("");
+      setError(null);
+      router.push(`/domains/${domainId}/crawl`);
+    } catch (err) {
+      setError((err as Error).message);
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -145,17 +181,26 @@ function AddDomainDialog() {
             <Label htmlFor="brand">Brand name</Label>
             <Input id="brand" placeholder="Example Inc." value={brand} onChange={(e) => setBrand(e.target.value)} />
           </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="seeds">
+              Extra pages <span className="text-muted-foreground">(optional, one URL per line)</span>
+            </Label>
+            <Textarea
+              id="seeds"
+              rows={3}
+              placeholder="https://www.example.com/about/leadership/ceo"
+              value={seeds}
+              onChange={(e) => setSeeds(e.target.value)}
+            />
+            <p className="text-[11px] text-muted-foreground">For pages missing from the sitemap, such as individual bios.</p>
+          </div>
           {error && <p className="text-xs text-danger">{error}</p>}
-          <p className="rounded-md border border-warn/30 bg-warn-muted p-2.5 text-xs text-warn">
-            The live crawler is not connected in this build. The domain will be added with a failed run so you can see the
-            failure state.
-          </p>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="brand" size="sm" disabled={!host.trim()}>
-              Start crawl
+            <Button type="submit" variant="brand" size="sm" disabled={!host.trim() || busy}>
+              {busy ? "Starting…" : "Start crawl"}
             </Button>
           </DialogFooter>
         </form>

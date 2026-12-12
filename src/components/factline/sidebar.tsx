@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Globe, RotateCcw } from "lucide-react";
+import { Globe, LogOut } from "lucide-react";
 import { useFactline } from "@/lib/store/factline-store";
-import { CURRENT_USER } from "@/lib/review/review";
 import { cn } from "@/lib/utils";
 
 export function Logo() {
@@ -17,7 +16,7 @@ export function Logo() {
 }
 
 export function Sidebar() {
-  const { domains, state, reset } = useFactline();
+  const { domains, state, bundle, summary, logout } = useFactline();
   const pathname = usePathname();
 
   return (
@@ -45,7 +44,7 @@ export function Sidebar() {
         </div>
         {domains.map((d) => {
           const active = pathname.startsWith(`/domains/${d.id}`);
-          const run = state.bundles[d.id]?.run;
+          const run = bundle(d.id)?.run ?? summary(d.id)?.runs[0];
           return (
             <Link
               key={d.id}
@@ -69,17 +68,13 @@ export function Sidebar() {
       </nav>
 
       <div className="space-y-2 border-t border-sidebar-border p-3 text-xs text-muted-foreground">
-        <div className="truncate" title="Sign-in arrives in a later build step">
-          Signed in as <span className="text-foreground">{CURRENT_USER}</span>
+        <div className="truncate" title={state.me?.email}>
+          Signed in as <span className="text-foreground">{state.me?.email ?? "…"}</span>
+          {state.me && <span className="ml-1">({state.me.role})</span>}
         </div>
-        <button
-          onClick={() => {
-            if (window.confirm("Reset all review decisions and added domains in this browser?")) reset();
-          }}
-          className="flex items-center gap-1.5 hover:text-foreground cursor-pointer"
-        >
-          <RotateCcw className="size-3" />
-          Reset local review state
+        <button onClick={logout} className="flex items-center gap-1.5 hover:text-foreground cursor-pointer">
+          <LogOut className="size-3" />
+          Sign out
         </button>
         <div className="pt-1 text-[11px]">Built by Siddarth Prabakaran</div>
       </div>

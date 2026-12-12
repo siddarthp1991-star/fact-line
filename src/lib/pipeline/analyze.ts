@@ -126,7 +126,7 @@ export function analyze({ runId, sources, claims, now = new Date().toISOString()
   ): Issue => {
     const metric = METRIC_BY_KEY[metricKey];
     const issue: Issue = {
-      id: `iss_${section}_${metricKey}_${type}_${issues.length + 1}`,
+      id: `${runId}:iss_${section}_${metricKey}_${type}_${issues.length + 1}`,
       runId,
       section,
       type,
@@ -268,7 +268,7 @@ export function analyze({ runId, sources, claims, now = new Date().toISOString()
     const groups = distinctValues(current.length ? current : list);
     const top = groups[0]?.rep;
     factRows.push({
-      id: `fact_${metricKey}`,
+      id: `${runId}:fact_${metricKey}`,
       runId,
       metricKey,
       status: !list.length ? "not_found" : openIssues.length ? "disputed" : "single_source",
@@ -286,7 +286,7 @@ export function analyze({ runId, sources, claims, now = new Date().toISOString()
   }
 
   const decisions: Decision[] = issues.map((i, n) => ({
-    id: `dec_sys_${n + 1}`,
+    id: `${runId}:dec_sys_${n + 1}`,
     runId,
     issueId: i.id,
     actor: "system",

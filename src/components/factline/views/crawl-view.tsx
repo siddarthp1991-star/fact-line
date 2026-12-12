@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { ExternalLink, TriangleAlert } from "lucide-react";
 import type { FetchStatus, RunBundle } from "@/lib/model/types";
-import { SAMPLE_BUNDLE } from "@/data/sample-brightedge";
 import { useFactline } from "@/lib/store/factline-store";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,6 +20,16 @@ export function CrawlView({ domainId }: { domainId: string }) {
     <div className="space-y-8">
       {b.run.status === "failed" && <RunFailed b={b} />}
       <Counters b={b} />
+      {!!b.run.notes?.length && (
+        <section>
+          <SectionHeading title="Discovery log" />
+          <ul className="space-y-1 text-xs text-muted-foreground">
+            {b.run.notes.map((n) => (
+              <li key={n}>· {n}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       {b.sources.some((s) => s.tier === "T1_owned_web") && <PageTable b={b} />}
     </div>
   );
@@ -40,14 +49,29 @@ export function RunFailed({ b }: { b: RunBundle }) {
               were created.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link href={`/domains/${SAMPLE_BUNDLE.domain.id}`}>Open the labelled BrightEdge sample instead</Link>
-            </Button>
-          </div>
+          <SampleFallback b={b} />
         </div>
       </div>
     </Card>
+  );
+}
+
+/** Offer a labelled sample or snapshot run when the live crawl failed. */
+function SampleFallback({ b }: { b: RunBundle }) {
+  const { state, selectRun } = useFactline();
+  const fallback = (state.domains ?? [])
+    .flatMap((d) => d.runs.map((r) => ({ d, r })))
+    .find(({ r }) => r.status === "complete" && (r.dataMode === "snapshot" || r.dataMode === "sample") && r.id !== b.run.id);
+  if (!fallback) return null;
+  const label = fallback.r.dataMode === "snapshot" ? "recorded snapshot" : "labelled sample";
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button asChild variant="outline" size="sm">
+        <Link href={`/domains/${fallback.d.domain.id}`} onClick={() => selectRun(fallback.d.domain.id, fallback.r.id)}>
+          Open the {label} of {fallback.d.domain.hostname} instead
+        </Link>
+      </Button>
+    </div>
   );
 }
 
@@ -56,7 +80,7 @@ function Counters({ b }: { b: RunBundle }) {
   const items: { label: string; value: number; hint: string; tone?: string }[] = [
     { label: "Discovered", value: r.pagesDiscovered, hint: "URLs found in the sitemap" },
     { label: "Included", value: r.pagesIncluded, hint: `In scope, within the ${r.pageLimit}-page cap`, tone: "text-ok" },
-    { label: "Skipped", value: r.pagesSkipped, hint: "Out of scope, robots.txt, or cap reached" },
+    { label: "Skipped", value: r.pagesSkipped, hint: "Out of scope, robots.txt, or cap reached (see log)" },
     { label: "Failed", value: r.pagesFailed, hint: "HTTP or parse errors", tone: r.pagesFailed ? "text-danger" : undefined },
     { label: "Processed", value: r.pagesProcessed, hint: "Fetched and sent to extraction" },
     { label: "Claims kept", value: r.claimsExtracted, hint: "Extracted with an excerpt" },
@@ -95,6 +119,7 @@ function Counters({ b }: { b: RunBundle }) {
 
 const FILTERS: { key: "all" | FetchStatus; label: string }[] = [
   { key: "all", label: "All" },
+  { key: "pending", label: "Queued" },
   { key: "fetched", label: "Included" },
   { key: "skipped", label: "Skipped" },
   { key: "failed", label: "Failed" },
@@ -115,6 +140,7 @@ function PageTable({ b }: { b: RunBundle }) {
           <div className="flex gap-1 rounded-lg border border-border bg-muted p-1">
             {FILTERS.map((f) => {
               const n = f.key === "all" ? pages.length : pages.filter((s) => s.fetchStatus === f.key).length;
+              if (f.key === "pending" && !n) return null;
               return (
                 <button
                   key={f.key}

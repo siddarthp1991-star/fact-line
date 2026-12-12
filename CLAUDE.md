@@ -185,14 +185,22 @@ Done:
   "four offices" on Founder Stories — possibly stale; LinkedIn (501–1,000) and 2024 CEO interview (500) vs
   website 300+ — official off-site (mocked).
 
-Next (build order):
-1. **UI shell on the sample bundle** — app layout (sidebar), Domains, domain workspace tabs (Crawl, Overview,
-   Issues, Visualizer), evidence drawer, issue review flow (propose → approve → update tasks) in local state first.
-2. **Pipeline** — sitemap, filter, fetch, extract (Anthropic), verify excerpt, analyze; batched job API.
-3. **Auth + DB wiring** — login, proxy.ts, seed script, persist runs/issues/decisions/tasks; re-run analysis
-   of off-site against canonical after approval.
-4. **Deploy** to Vercel, seed snapshot, smoke test as reviewer.
-5. README (setup + reviewer instructions), `docs/product-note.md`.
+- **UI shell** (step 1): Domains, workspace tabs (Overview, Crawl, Issues, Visualizer), evidence drawer, review flow.
+  Pure review logic in `src/lib/review/review.ts` (used by both client optimistic updates and the review API).
+- **Pipeline** (step 2): `src/lib/pipeline/` — `robots.ts`, `discover.ts` (sitemaps + one-hop links from hub pages,
+  path-segment classification, blog/press samples, 50-page cap), `http.ts` (1 req/s, identifying UA), `page-text.ts`,
+  `extract.ts` (claude-opus-5-5 structured output, server-side refusal fallback), `verify.ts`, `job.ts` (lease +
+  batched steps; extractor injectable for tests). Off-site placeholders are added only for brightedge.com runs.
+  Observed on the live site (Dec 2026): leadership bios are not in the sitemap (use "Extra pages" seeds);
+  `<main>` on the homepage is a stub, so the content root is chosen by text length.
+- **Auth + DB** (step 3, code done, not yet run against a real DB): `src/db/client.ts`, `src/db/repo.ts`,
+  `src/proxy.ts`, `/login`, API routes under `src/app/api/`, `scripts/seed.mts` (`npm run db:push`, `npm run db:seed`).
+
+Next:
+1. Fill `.env.local` (Neon `DATABASE_URL`, `ANTHROPIC_API_KEY`, user credentials), `npm run db:push && npm run db:seed`,
+   run one live BrightEdge crawl locally and check extraction quality and cost.
+2. Deploy to Vercel (same env vars), record a live run as the "snapshot" (dataMode `snapshot`), smoke test as reviewer.
+3. README (setup + reviewer instructions), `docs/product-note.md`.
 
 The deck and product note are being drafted separately with Claude in claude.ai.
 

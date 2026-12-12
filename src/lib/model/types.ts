@@ -36,7 +36,7 @@ export type SourceSubtype =
   | "third_party_blog"
   | "competitor_site";
 
-export type FetchStatus = "fetched" | "skipped" | "failed" | "mocked";
+export type FetchStatus = "pending" | "fetched" | "skipped" | "failed" | "mocked";
 
 export interface Source {
   id: string;
@@ -272,6 +272,10 @@ export interface CrawlRun {
   claimsRejected: number; // excerpt could not be verified
   error: string | null;
   createdBy: string;
+  /** Extra URLs the user asked to crawl (pages missing from the sitemap) */
+  seedUrls?: string[];
+  /** Plain-language log of what discovery found or skipped in bulk */
+  notes?: string[];
 }
 
 /** Everything the UI needs for one run */

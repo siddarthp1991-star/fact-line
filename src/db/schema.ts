@@ -60,6 +60,8 @@ export const crawlRuns = pgTable(
     claimsRejected: integer("claims_rejected").notNull().default(0),
     error: text("error"),
     createdBy: text("created_by").notNull(),
+    seedUrls: jsonb("seed_urls").$type<string[]>().notNull().default([]),
+    notes: jsonb("notes").$type<string[]>().notNull().default([]),
     /** Crawl worker lease, so two polls never process the same batch */
     leaseUntil: ts("lease_until"),
   },

@@ -4,6 +4,7 @@ import { FactlineProvider } from "@/lib/store/factline-store";
 import { Logo, Sidebar, SidebarFallback } from "@/components/factline/sidebar";
 import { EvidenceDrawer } from "@/components/factline/evidence-drawer";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Toaster } from "sonner";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -25,6 +26,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Suspense>
           <EvidenceDrawer />
         </Suspense>
+        <Toaster theme="dark" position="bottom-right" />
       </TooltipProvider>
     </FactlineProvider>
   );
