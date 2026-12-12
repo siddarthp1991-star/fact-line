@@ -57,7 +57,7 @@ export interface Source {
 // Metrics (what is being counted)
 // ---------------------------------------------------------------------------
 
-export type MetricFamily = "customer_base" | "company_profile" | "leadership" | "recognition";
+export type MetricFamily = "customer_base" | "company_profile" | "leadership" | "product" | "recognition";
 
 export interface MetricDefinition {
   key: string;
@@ -70,10 +70,12 @@ export interface MetricDefinition {
   keyFact: boolean;
   /**
    * How claims for this metric are compared:
-   * single (default) — one value for the brand; per_person — one value per named person
-   * (a founder's title); list — many values can all be true (awards), never compared.
+   * single (default) — one value for the brand; per_subject — one value per named subject
+   * (a founder's title, an integration's status); list — many values can all be true (awards), never compared.
    */
-  compare?: "single" | "per_person" | "list";
+  compare?: "single" | "per_subject" | "list";
+  /** For per_subject metrics: what the subjects are called ("founders", "integrations") */
+  pluralLabel?: string;
 }
 
 // ---------------------------------------------------------------------------

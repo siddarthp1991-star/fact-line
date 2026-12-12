@@ -229,7 +229,7 @@ export async function createRun(opts: {
     domainId,
     status: "queued",
     dataMode: "live",
-    pageLimit: opts.pageLimit ?? 50,
+    pageLimit: opts.pageLimit ?? 100,
     createdBy: opts.createdBy,
     seedUrls: opts.seedUrls,
   });

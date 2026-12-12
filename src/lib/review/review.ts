@@ -22,7 +22,7 @@ import type {
   Verdict,
 } from "@/lib/model/types";
 import { METRIC_BY_KEY } from "@/lib/model/metrics";
-import { analyze, sameValue } from "@/lib/pipeline/analyze";
+import { analyze, comparisonGroups, sameValue } from "@/lib/pipeline/analyze";
 import { formatNumber } from "@/lib/utils";
 
 /** Placeholder identity until auth lands (step 3). */
@@ -237,6 +237,20 @@ function approvedResolutionFor(b: RunBundle, metricKey: string): IssueResolution
   return approved.at(-1)?.resolution ?? null;
 }
 
+function isAggregate(b: RunBundle, f: Fact): boolean {
+  if ((METRIC_BY_KEY[f.metricKey]?.compare ?? "single") !== "per_subject") return false;
+  const claims = b.claims.filter((c) => c.metricKey === f.metricKey && c.claimType === "fact" && c.temporalState !== "historical");
+  return comparisonGroups(f.metricKey, claims).length > 1;
+}
+
+/** For per-subject metrics: the claims about the same subject as the issue (e.g. the same integration) */
+function subjectClaims(b: RunBundle, issue: Issue): Claim[] | null {
+  if ((METRIC_BY_KEY[issue.metricKey]?.compare ?? "single") !== "per_subject") return null;
+  const claims = b.claims.filter((c) => c.metricKey === issue.metricKey && c.claimType === "fact" && c.temporalState !== "historical");
+  const g = comparisonGroups(issue.metricKey, claims).find((g) => g.claims.some((c) => issue.claimIds.includes(c.id)));
+  return g ? g.claims : null;
+}
+
 export function recomputeFacts(b: RunBundle): Fact[] {
   const base = analyze({ runId: b.run.id, subject: b.domain.brandName, sources: b.sources, claims: b.claims }).facts;
   return base.map((f) => {
@@ -251,6 +265,8 @@ export function recomputeFacts(b: RunBundle): Fact[] {
     const updatedAt = [f.updatedAt, ...onSite.map((i) => i.updatedAt)].sort().at(-1)!;
 
     if (open.length) return { ...f, status: "disputed", openIssueIds: open.map((i) => i.id), updatedAt };
+    // Several subjects (integrations, founders): each is settled through its own issue; the row keeps its count
+    if (isAggregate(b, f)) return { ...f, status: pending.length ? "proposed" : "single_source", openIssueIds: [], updatedAt };
     if (pending.length) {
       const r = pending[0].resolution!;
       return {
@@ -352,9 +368,12 @@ export function generateTasks(b: RunBundle, issue: Issue, now: string): UpdateTa
   const probe = canonicalProbe(issue.metricKey, r.canonicalValueNum, r.canonicalValueText, r.canonicalQualifier);
   const tierOf = (c: Claim) => srcById.get(c.sourceId)?.tier ?? "T1_owned_web";
 
-  // On-site approval reaches every surface that states this metric; off-site approval only its own claims.
-  const scope: Claim[] =
-    issue.section === "on_site"
+  // On-site approval reaches every surface that states this metric (for per-subject metrics, this subject);
+  // off-site approval only its own claims.
+  const sameSubject = issue.section === "on_site" ? subjectClaims(b, issue) : null;
+  const scope: Claim[] = sameSubject
+    ? sameSubject
+    : issue.section === "on_site"
       ? [
           ...b.claims.filter(
             (c) => c.metricKey === issue.metricKey && c.claimType === "fact" && c.temporalState !== "historical",

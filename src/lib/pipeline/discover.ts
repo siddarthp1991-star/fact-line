@@ -146,7 +146,10 @@ const PRESS_NAMES = new Set(["press", "news", "newsroom", "media", "press-releas
 /** Press sections go by many names: news-and-press, press-center, media-room, … */
 const PRESS = { has: (seg: string) => PRESS_NAMES.has(seg) || /(^|-)(press|news|newsroom)(-|$)/.test(seg) };
 const CUSTOMER = new Set(["customers", "customer-stories", "case-studies", "awards", "partners"]);
-const PRODUCT = new Set(["platform", "product", "products", "solutions", "features", "pricing", "integrations"]);
+const PRODUCT = new Set([
+  "platform", "product", "products", "solution", "solutions", "features", "capabilities", "pricing", "plans", "editions",
+  "integrations", "integration", "connectors", "apps", "marketplace", "use-cases", "use-case", "industries", "industry", "technology", "compare",
+]);
 const RESOURCE = new Set(["resources", "research", "reports"]);
 const BLOG = new Set(["blog", "insights", "articles", "posts", "stories"]);
 const EDUCATIONAL = new Set(["glossary", "learn", "academy", "university", "webinars", "events", "podcast", "podcasts", "videos"]);

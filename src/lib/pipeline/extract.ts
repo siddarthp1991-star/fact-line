@@ -67,6 +67,13 @@ Leadership:
 - founder_title is one claim per founder: subject is that founder's name, valueRaw is their title as written ("Co-Founder and CEO"). The excerpt must contain the name.
 - On team or leadership cards the name and title are often on consecutive lines ("Anuj Goel" then "Co-Founder and CEO"): quote both lines joined by a single space.
 
+Products, capabilities and integrations (product, solution, platform, integration and pricing pages):
+- integration: one claim per named integration, connector or partner app. subject is its name as written, short ("Splunk", "Microsoft Teams", "ServiceNow ITSM"). valueRaw is its status as written ("available", "coming soon", "beta", "Enterprise plan only", "bi-directional"); valueText is exactly one of: available, beta, coming_soon, limited, deprecated, not_available. A plain mention that it is supported is "available"; "limited" is for a named plan, edition or product restriction.
+- capability: one claim per named product capability or feature, same fields and statuses. subject is a short noun phrase for the capability ("Malware sandbox", "Case management", "STIX/TAXII sharing"). Skip generic benefits ("faster response", "better visibility").
+- integrations_count: a stated number of integrations, connectors or apps ("500+ integrations").
+- Never infer that something is missing because the page does not mention it; use not_available only when the page says so.
+- Use the same subject wording for the same integration or capability each time. Extract at most 40 integration and capability claims per page, preferring ones with a status other than available and ones named in sentences over bare logo lists.
+
 Press releases and news items describe the date they were published. When the page date is given, set asOf to it with asOfBasis "inferred" for statements in the release, unless the sentence carries its own date.`;
 
 export interface ExtractInput {

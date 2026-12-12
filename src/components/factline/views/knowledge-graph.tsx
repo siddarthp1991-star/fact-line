@@ -61,6 +61,7 @@ const nodeTypes = { fl: FLNodeView };
 
 const COL = { brand: 0, fact: 230, claim: 520, source: 810 };
 const ROW = 66;
+const MAX_CLAIMS_PER_FACT = 12;
 
 function buildGraph(b: RunBundle, showOffsite: boolean): { nodes: FLNode[]; edges: Edge[] } {
   const srcById = new Map(b.sources.map((s) => [s.id, s]));
@@ -81,7 +82,11 @@ function buildGraph(b: RunBundle, showOffsite: boolean): { nodes: FLNode[]; edge
   const claimY = new Map<string, number>();
 
   for (const f of facts) {
-    const fc = claims.filter((c) => c.metricKey === f.metricKey);
+    const all = claims.filter((c) => c.metricKey === f.metricKey);
+    // Long lists (integrations, capabilities) show flagged claims first and a "+N more" node
+    const fc = all.length > MAX_CLAIMS_PER_FACT
+      ? [...all.filter((c) => openClaimIds.has(c.id)), ...all.filter((c) => !openClaimIds.has(c.id))].slice(0, MAX_CLAIMS_PER_FACT)
+      : all;
     const startRow = row;
     for (const c of fc) {
       const s = srcById.get(c.sourceId)!;
@@ -115,6 +120,16 @@ function buildGraph(b: RunBundle, showOffsite: boolean): { nodes: FLNode[]; edge
         target: `c:${c.id}`,
         style: { stroke: flagged ? "var(--danger)" : "#3a3b40", strokeWidth: flagged ? 1.5 : 1 },
       });
+      row++;
+    }
+    if (all.length > fc.length) {
+      nodes.push({
+        id: `more:${f.metricKey}`,
+        type: "fl",
+        position: { x: COL.claim, y: row * ROW },
+        data: { kind: "claim", title: `+${all.length - fc.length} more claims`, sub: "Open the Issues tab or the fact sheet to see them all", color: "#3a3b40", dashed: true },
+      });
+      edges.push({ id: `e:more-${f.metricKey}`, source: `f:${f.metricKey}`, target: `more:${f.metricKey}`, style: { stroke: "#2c2d31" } });
       row++;
     }
     const fy = ((startRow + row - 1) / 2) * ROW;

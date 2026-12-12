@@ -62,7 +62,7 @@ function nameTokens(s: string): string[] {
 
 /**
  * Split a metric's claims into the groups that should be compared with each other:
- * one group for most metrics, one per person for per_person metrics, none for lists.
+ * one group for most metrics, one per named subject for per_subject metrics, none for lists.
  */
 export function comparisonGroups(metricKey: string, claims: Claim[]): { person: string | null; claims: Claim[] }[] {
   const mode = METRIC_BY_KEY[metricKey]?.compare ?? "single";
@@ -232,7 +232,7 @@ export function analyze({ runId, sources, claims, now = new Date().toISOString()
         mkIssue(
           "on_site",
           "value_conflict",
-          "high",
+          METRIC_BY_KEY[metricKey]?.family === "product" && person ? "medium" : "high",
           metricKey,
           `${label}: conflicting values`,
           `The site states ${valuesStr} for the same metric with no qualifier that explains the difference. Readers and AI systems will see two different answers.`,
@@ -293,7 +293,7 @@ export function analyze({ runId, sources, claims, now = new Date().toISOString()
     const mode = METRIC_BY_KEY[c.metricKey]?.compare ?? "single";
     if (mode === "list") continue;
     let siteClaims = (byMetric.get(c.metricKey) ?? []).filter((x) => x.temporalState !== "historical");
-    if (mode === "per_person") {
+    if (mode === "per_subject") {
       const same = comparisonGroups(c.metricKey, [c, ...siteClaims]).find((g) => g.claims.includes(c));
       siteClaims = same?.claims.filter((x) => x !== c) ?? [];
     }
@@ -324,6 +324,27 @@ export function analyze({ runId, sources, claims, now = new Date().toISOString()
     const openIssues = issues.filter(
       (i) => i.section === "on_site" && (i.metricKey === metricKey || i.claimIds.some((id) => list.some((c) => c.id === id))),
     );
+    const subjects = comparisonGroups(metricKey, current.length ? current : list);
+    if (subjects.length > 1) {
+      // Several founders / integrations: the fact sheet shows how many, and each subject is reviewed through its issues
+      factRows.push({
+        id: `${runId}:fact_${metricKey}`,
+        runId,
+        metricKey,
+        status: openIssues.length ? "disputed" : "single_source",
+        valueNum: null,
+        valueText: `${subjects.length} ${METRIC_BY_KEY[metricKey]?.pluralLabel ?? "named"}`,
+        qualifier: "exact",
+        competingValues: subjects.map((g) => ({ valueRaw: g.person ?? "", claimIds: g.claims.map((c) => c.id) })),
+        definition: METRIC_BY_KEY[metricKey]?.definition ?? null,
+        asOf: null,
+        supportingClaimIds: list.map((c) => c.id),
+        supersededClaimIds: [],
+        openIssueIds: openIssues.map((i) => i.id),
+        updatedAt: now,
+      });
+      continue;
+    }
     const groups = distinctValues(current.length ? current : list);
     const top = groups[0]?.rep;
     factRows.push({

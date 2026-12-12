@@ -122,7 +122,8 @@ export const METRICS: MetricDefinition[] = [
     definition: "A founder's current role as described on the site (e.g. CEO vs Executive Chairman). Compared per person.",
     unit: "text",
     keyFact: true,
-    compare: "per_person",
+    compare: "per_subject",
+    pluralLabel: "founders",
   },
   {
     key: "cto",
@@ -131,6 +132,38 @@ export const METRICS: MetricDefinition[] = [
     definition: "Current chief technology officer.",
     unit: "text",
     keyFact: false,
+  },
+
+  // Products & integrations
+  {
+    key: "integrations_count",
+    family: "product",
+    label: "Integrations (count)",
+    definition: "Number of integrations, connectors or marketplace apps the company says it offers.",
+    unit: "count",
+    keyFact: false,
+  },
+  {
+    key: "integration",
+    family: "product",
+    label: "Integrations",
+    definition:
+      "Whether a named integration, connector or partner app is offered, and its status (available, beta, coming soon, limited to a plan or edition, deprecated, not available). Compared per integration; a page that does not mention it is not evidence either way.",
+    unit: "text",
+    keyFact: false,
+    compare: "per_subject",
+    pluralLabel: "integrations",
+  },
+  {
+    key: "capability",
+    family: "product",
+    label: "Capabilities",
+    definition:
+      "Whether a named product capability or feature is offered, and its status (available, beta, coming soon, limited to a plan, product or edition, deprecated, not available). Compared per capability; a page that does not mention it is not evidence either way.",
+    unit: "text",
+    keyFact: false,
+    compare: "per_subject",
+    pluralLabel: "capabilities",
   },
 
   // Recognition
@@ -160,6 +193,7 @@ export const FAMILY_LABEL: Record<MetricFamily, string> = {
   customer_base: "Customer base",
   company_profile: "Company profile",
   leadership: "Leadership",
+  product: "Products & integrations",
   recognition: "Recognition",
 };
 

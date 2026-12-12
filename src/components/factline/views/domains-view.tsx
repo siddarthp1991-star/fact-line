@@ -107,7 +107,7 @@ export function DomainsView() {
 
       <p className="mt-4 text-xs text-muted-foreground">
         Runs marked “Sample data” are hand-built from the brief and public pages, not crawled; they are labelled in every
-        view. Live runs crawl up to 50 public pages and keep every earlier run for comparison.
+        view. Live runs crawl up to 100 public pages and keep every earlier run for comparison.
       </p>
     </div>
   );
@@ -169,7 +169,7 @@ function AddDomainDialog() {
           <DialogHeader>
             <DialogTitle>Add a domain</DialogTitle>
             <DialogDescription>
-              Factline reads robots.txt and the sitemap, crawls up to 50 public pages at about one request per second, and
+              Factline reads robots.txt and the sitemap, crawls up to 100 public pages at about one request per second, and
               extracts claims with verbatim evidence.
             </DialogDescription>
           </DialogHeader>

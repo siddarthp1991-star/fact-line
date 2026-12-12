@@ -234,7 +234,10 @@ async function crawlStage(repo: CrawlRepo, { run, domain }: { run: CrawlRun; dom
       if (seen.has(key)) continue;
       seen.add(key);
       const roleAsName = (x.metricKey === "ceo" || x.metricKey === "cto") && /\b(ceo|cto|chief|officer|founder|president|director)\b/i.test(x.valueRaw);
-      if (!excerptFound(x.excerpt, f.text) || !excerptHasContext(x.excerpt) || roleAsName) {
+      // An integration or capability quote must name it (list items such as "Splunk" are fine); other quotes need their label
+      const entity = x.metricKey === "integration" || x.metricKey === "capability";
+      const context = entity ? x.excerpt.toLowerCase().includes(x.subject.toLowerCase()) : excerptHasContext(x.excerpt);
+      if (!excerptFound(x.excerpt, f.text) || !context || roleAsName) {
         rejected++;
         continue;
       }
