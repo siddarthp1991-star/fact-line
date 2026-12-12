@@ -31,7 +31,7 @@ const SECTION_FOR_TIER: Record<Source["tier"], IssueSection> = {
   T3_third_party: "third_party",
 };
 
-function sameValue(a: Claim, b: Claim): boolean {
+export function sameValue(a: Claim, b: Claim): boolean {
   if (a.valueNum !== null && b.valueNum !== null) {
     if (a.valueNum === b.valueNum) return true;
     // "over 20,000" is compatible with 20,500
