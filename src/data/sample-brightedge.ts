@@ -134,6 +134,7 @@ const claims: Claim[] = [
   claim({
     sourceId: "s_jimyu",
     metricKey: "founder_title",
+    subject: "Jim Yu",
     valueRaw: "Chief Executive Officer and Founder",
     valueText: "Chief Executive Officer and Founder",
     claimText: "Jim Yu is BrightEdge's Chief Executive Officer and Founder.",
@@ -209,6 +210,7 @@ const claims: Claim[] = [
   claim({
     sourceId: "s_asset_jimyu",
     metricKey: "founder_title",
+    subject: "Jim Yu",
     valueRaw: "Founder and Executive Chairman",
     valueText: "Founder and Executive Chairman",
     claimText: "Jim Yu is the founder and Executive Chairman of BrightEdge.",
@@ -219,6 +221,7 @@ const claims: Claim[] = [
   claim({
     sourceId: "s_blog_genai",
     metricKey: "founder_title",
+    subject: "Jim Yu",
     valueRaw: "Founder and Executive Chairman",
     valueText: "Founder and Executive Chairman",
     claimText: "Jim Yu signs as Founder and Executive Chairman.",
@@ -228,7 +231,7 @@ const claims: Claim[] = [
   // Opinion — linked, never compared
   claim({
     sourceId: "s_home",
-    metricKey: "awards",
+    metricKey: "positioning",
     valueRaw: "leading enterprise SEO and content platform",
     valueText: "leading enterprise SEO and content platform",
     claimType: "opinion",
@@ -303,6 +306,7 @@ const claims: Claim[] = [
   claim({
     sourceId: "s_yespress",
     metricKey: "founder_title",
+    subject: "Jim Yu",
     valueRaw: "Founder & CEO",
     valueText: "Founder & CEO",
     claimText: "Jim Yu — Founder & CEO, BrightEdge.",

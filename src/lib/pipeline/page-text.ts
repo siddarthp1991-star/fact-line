@@ -74,7 +74,15 @@ function findDate($: cheerio.CheerioAPI): string | null {
     } catch {}
   }
   const t = $("time[datetime]").first().attr("datetime");
-  return t ? isoDate(t) : null;
+  if (t && isoDate(t)) return isoDate(t);
+  // Framework data blobs (e.g. Next.js) often carry the schema.org dates with escaped quotes
+  for (const el of $("script").toArray()) {
+    const m = $(el)
+      .text()
+      .match(/date(?:Modified|Published)\\*"\s*:\s*\\*"(\d{4}-\d{2}-\d{2})/);
+    if (m) return m[1];
+  }
+  return null;
 }
 
 function isoDate(s: string): string | null {

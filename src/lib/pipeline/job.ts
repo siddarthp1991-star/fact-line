@@ -233,7 +233,8 @@ async function crawlStage(repo: CrawlRepo, { run, domain }: { run: CrawlRun; dom
       const key = `${x.metricKey}|${x.valueRaw.toLowerCase()}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      if (!excerptFound(x.excerpt, f.text) || !excerptHasContext(x.excerpt)) {
+      const roleAsName = (x.metricKey === "ceo" || x.metricKey === "cto") && /\b(ceo|cto|chief|officer|founder|president|director)\b/i.test(x.valueRaw);
+      if (!excerptFound(x.excerpt, f.text) || !excerptHasContext(x.excerpt) || roleAsName) {
         rejected++;
         continue;
       }
@@ -262,7 +263,7 @@ async function crawlStage(repo: CrawlRepo, { run, domain }: { run: CrawlRun; dom
     const notes = [
       out.truncated ? `Text cut to the first ${MAX_PAGE_CHARS.toLocaleString("en-US")} characters for extraction` : null,
       out.refused ? "The model declined to extract from this page" : null,
-      rejected ? `${rejected} claim(s) rejected: excerpt not found verbatim or missing its label` : null,
+      rejected ? `${rejected} claim(s) rejected by checks: excerpt not found verbatim, missing its label, or a role given instead of a name` : null,
     ].filter(Boolean);
     results.push({
       id: f.src.id,

@@ -68,6 +68,12 @@ export interface MetricDefinition {
   unit: "count" | "year" | "text" | "percent";
   /** Shown on the Brand Fact Sheet even when no claim was found */
   keyFact: boolean;
+  /**
+   * How claims for this metric are compared:
+   * single (default) — one value for the brand; per_person — one value per named person
+   * (a founder's title); list — many values can all be true (awards), never compared.
+   */
+  compare?: "single" | "per_person" | "list";
 }
 
 // ---------------------------------------------------------------------------

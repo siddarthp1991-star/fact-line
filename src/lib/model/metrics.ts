@@ -119,9 +119,10 @@ export const METRICS: MetricDefinition[] = [
     key: "founder_title",
     family: "leadership",
     label: "Founder's current title",
-    definition: "The founder's current role as described on the site (e.g. CEO vs Executive Chairman).",
+    definition: "A founder's current role as described on the site (e.g. CEO vs Executive Chairman). Compared per person.",
     unit: "text",
     keyFact: true,
+    compare: "per_person",
   },
   {
     key: "cto",
@@ -137,9 +138,19 @@ export const METRICS: MetricDefinition[] = [
     key: "awards",
     family: "recognition",
     label: "Awards",
-    definition: "Named awards or rankings.",
+    definition: "Named awards, rankings or certifications given by a third party. A list: different awards are not compared.",
     unit: "text",
     keyFact: false,
+    compare: "list",
+  },
+  {
+    key: "positioning",
+    family: "recognition",
+    label: "Positioning statements",
+    definition: "Self-descriptions that cannot be checked (\"the leader in…\", \"the industry's only…\"). Shown as opinions, never compared.",
+    unit: "text",
+    keyFact: false,
+    compare: "list",
   },
 ];
 

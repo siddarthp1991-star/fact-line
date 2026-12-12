@@ -52,7 +52,7 @@ For each claim:
 - claimText: one plain sentence restating the claim.
 - excerpt: copy a short contiguous span from the page text EXACTLY, character for character, that contains the value (ideally 5 to 30 words, never more than 300 characters). Do not paraphrase, fix typos or add ellipses. The excerpt must include the words that say what the value counts or describes, not the bare number. When a number and its label are on consecutive lines (stat tiles such as "40K+" then "Organizations use the platform"), quote both lines joined by a single space. If you cannot quote it exactly, leave the claim out.
 - sectionHeading: the nearest "## " heading above the excerpt, without the "## ", or null.
-- claimType: "opinion" for self-descriptions that cannot be checked ("the leading platform", "best-in-class"); otherwise "fact". Use metric "awards" for opinions and named awards.
+- claimType: "opinion" for self-descriptions that cannot be checked ("the leading platform", "the industry's only…", "the platform of choice", "best-in-class"); otherwise "fact". Opinions always use metric "positioning". Use "awards" only for a named award, ranking or certification given by a third party ("Deloitte Technology Fast 500", "5-Star Rating in the CRN Partner Program Guide").
 - asOf: a date only if the page ties this value to a date ("as of 2024", "in 2007", "Q3 2025"), in ISO form (YYYY, YYYY-MM or YYYY-MM-DD). Do not use today's date. Do not guess.
 - asOfBasis: "stated" if the date is written next to the value; "inferred" if you took it from the page's own published / updated date (given below); else "unknown" with asOf null.
 - temporalState: "historical" when the sentence describes the past ("In 2007 Jim founded..."; "had 50 employees in 2010"). "possibly_stale" when the value is written in the present tense but sits in a dated or narrative context (a company history, an old press release, a page whose date is years old) so it may no longer be true. Otherwise "current".
@@ -60,7 +60,14 @@ For each claim:
 
 The page's published / updated date comes from its metadata and is often the date the page was first created. If the text mentions events later than that date, treat the page date as unreliable: do not infer asOf from it and do not mark claims possibly_stale on that basis alone.
 
-Each distinct statement is one claim. If the same value appears twice on the page, extract it once. Leadership roles: use ceo / cto for "who holds the role", founder_title for the founder's current title.`;
+Each distinct statement is one claim. If the same value appears twice on the page, extract it once.
+
+Leadership:
+- ceo / cto answer "who holds the role": valueRaw and valueText are the person's name as written (e.g. "Anuj Goel"), never the title, and the excerpt must contain the name. If the page shows the title without a name next to it, skip it.
+- founder_title is one claim per founder: subject is that founder's name, valueRaw is their title as written ("Co-Founder and CEO"). The excerpt must contain the name.
+- On team or leadership cards the name and title are often on consecutive lines ("Anuj Goel" then "Co-Founder and CEO"): quote both lines joined by a single space.
+
+Press releases and news items describe the date they were published. When the page date is given, set asOf to it with asOfBasis "inferred" for statements in the release, unless the sentence carries its own date.`;
 
 export interface ExtractInput {
   url: string;

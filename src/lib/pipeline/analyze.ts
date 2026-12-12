@@ -42,7 +42,48 @@ export function sameValue(a: Claim, b: Claim): boolean {
   }
   const ta = normText(a.valueText ?? a.valueRaw);
   const tb = normText(b.valueText ?? b.valueRaw);
-  return ta === tb;
+  if (ta === tb) return true;
+  // "Akshat Jain" vs "Akshat Kumar Jain", "Executive Chairman" vs "Founder and Executive Chairman":
+  // the shorter wording is contained in the longer one, so they do not contradict each other
+  const [short, long] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
+  const sw = short.split(" ").filter(Boolean);
+  const lw = new Set(long.split(" "));
+  return sw.length >= 2 && sw.every((w) => lw.has(w));
+}
+
+/** Tokens of a person's name, for matching "Akshat Jain" with "Akshat Kumar Jain" */
+function nameTokens(s: string): string[] {
+  return s
+    .toLowerCase()
+    .replace(/[^a-z ]+/g, " ")
+    .split(" ")
+    .filter((w) => w.length > 1);
+}
+
+/**
+ * Split a metric's claims into the groups that should be compared with each other:
+ * one group for most metrics, one per person for per_person metrics, none for lists.
+ */
+export function comparisonGroups(metricKey: string, claims: Claim[]): { person: string | null; claims: Claim[] }[] {
+  const mode = METRIC_BY_KEY[metricKey]?.compare ?? "single";
+  if (mode === "list") return [];
+  if (mode === "single") return claims.length ? [{ person: null, claims }] : [];
+  const groups: { person: string; tokens: string[]; claims: Claim[] }[] = [];
+  for (const c of claims) {
+    const t = nameTokens(c.subject);
+    const g = groups.find((g) => {
+      const [a, b] = g.tokens.length <= t.length ? [g.tokens, t] : [t, g.tokens];
+      return a.length > 0 && a.every((w) => b.includes(w)) && (a.length >= 2 || a.length === b.length);
+    });
+    if (g) {
+      g.claims.push(c);
+      if (t.length > g.tokens.length) {
+        g.tokens = t;
+        g.person = c.subject;
+      }
+    } else groups.push({ person: c.subject, tokens: t, claims: [c] });
+  }
+  return groups.map(({ person, claims }) => ({ person, claims }));
 }
 
 function relDiff(a: number, b: number): number {
@@ -146,9 +187,14 @@ export function analyze({ runId, sources, claims, now = new Date().toISOString()
   };
 
   // --- On-site: same metric comparisons --------------------------------------
-  for (const [metricKey, list] of byMetric) {
-    const label = METRIC_BY_KEY[metricKey]?.label ?? metricKey;
-    const current = list.filter((c) => c.temporalState !== "historical");
+  const comparisons = [...byMetric].flatMap(([metricKey, list]) =>
+    comparisonGroups(
+      metricKey,
+      list.filter((c) => c.temporalState !== "historical"),
+    ).map((g) => ({ metricKey, ...g })),
+  );
+  for (const { metricKey, person, claims: current } of comparisons) {
+    const label = (METRIC_BY_KEY[metricKey]?.label ?? metricKey) + (person ? ` (${person})` : "");
     const groups = distinctValues(current);
 
     if (groups.length > 1) {
@@ -220,9 +266,16 @@ export function analyze({ runId, sources, claims, now = new Date().toISOString()
   }
 
   // --- On-site: possibly stale claims not already covered by an issue -------
+  // A claim is not flagged when a current page states the same value (it is corroborated).
   const covered = new Set(issues.flatMap((i) => i.claimIds));
+  const corroborated = new Set(
+    comparisons.flatMap(({ claims: g }) =>
+      g.filter((c) => c.temporalState === "possibly_stale" && g.some((o) => o.temporalState === "current" && sameValue(o, c))).map((c) => c.id),
+    ),
+  );
   for (const c of onSite) {
-    if (c.temporalState !== "possibly_stale" || covered.has(c.id)) continue;
+    if (c.temporalState !== "possibly_stale" || covered.has(c.id) || corroborated.has(c.id)) continue;
+    if ((METRIC_BY_KEY[c.metricKey]?.compare ?? "single") === "list") continue;
     const label = METRIC_BY_KEY[c.metricKey]?.label ?? c.metricKey;
     mkIssue(
       "on_site",
@@ -237,7 +290,13 @@ export function analyze({ runId, sources, claims, now = new Date().toISOString()
 
   // --- Off-site: compare against the website's value ------------------------
   for (const c of offSite) {
-    const siteClaims = (byMetric.get(c.metricKey) ?? []).filter((x) => x.temporalState !== "historical");
+    const mode = METRIC_BY_KEY[c.metricKey]?.compare ?? "single";
+    if (mode === "list") continue;
+    let siteClaims = (byMetric.get(c.metricKey) ?? []).filter((x) => x.temporalState !== "historical");
+    if (mode === "per_person") {
+      const same = comparisonGroups(c.metricKey, [c, ...siteClaims]).find((g) => g.claims.includes(c));
+      siteClaims = same?.claims.filter((x) => x !== c) ?? [];
+    }
     const section = SECTION_FOR_TIER[tierOf(c)];
     const label = METRIC_BY_KEY[c.metricKey]?.label ?? c.metricKey;
     const src = srcById.get(c.sourceId);
