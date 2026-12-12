@@ -14,7 +14,7 @@ import { discover } from "./discover";
 import { politeFetch, REQUEST_GAP_MS, sleep } from "./http";
 import { extractPage } from "./page-text";
 import { extractClaims, MAX_PAGE_CHARS } from "./extract";
-import { excerptFound } from "./verify";
+import { excerptFound, excerptHasContext } from "./verify";
 import { offsitePlaceholders } from "@/data/sample-brightedge";
 
 export const PAGES_PER_STEP = 3;
@@ -206,6 +206,10 @@ async function crawlStage(repo: CrawlRepo, { run, domain }: { run: CrawlRun; dom
     fetched.map(async (f) => {
       try {
         const out = await deps.extract({ url: f.src.url, title: f.title, statedDate: f.statedDate, brandName: domain.brandName, text: f.text });
+        // One line per page so token spend is visible in server logs
+        console.log(
+          `[extract] run=${run.id} url=${f.src.url} claims=${out.claims.length} input=${out.usage.input} cacheRead=${out.usage.cacheRead} output=${out.usage.output}${out.refused ? " refused" : ""}${out.truncated ? " truncated" : ""}`,
+        );
         return { f, out, error: null as string | null };
       } catch (e) {
         if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw new Error("Claim extraction is not configured: the Anthropic API key is missing or invalid.");
@@ -229,7 +233,7 @@ async function crawlStage(repo: CrawlRepo, { run, domain }: { run: CrawlRun; dom
       const key = `${x.metricKey}|${x.valueRaw.toLowerCase()}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      if (!excerptFound(x.excerpt, f.text)) {
+      if (!excerptFound(x.excerpt, f.text) || !excerptHasContext(x.excerpt)) {
         rejected++;
         continue;
       }
@@ -258,7 +262,7 @@ async function crawlStage(repo: CrawlRepo, { run, domain }: { run: CrawlRun; dom
     const notes = [
       out.truncated ? `Text cut to the first ${MAX_PAGE_CHARS.toLocaleString("en-US")} characters for extraction` : null,
       out.refused ? "The model declined to extract from this page" : null,
-      rejected ? `${rejected} claim(s) rejected: excerpt not found verbatim` : null,
+      rejected ? `${rejected} claim(s) rejected: excerpt not found verbatim or missing its label` : null,
     ].filter(Boolean);
     results.push({
       id: f.src.id,

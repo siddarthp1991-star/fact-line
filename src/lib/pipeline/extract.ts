@@ -50,7 +50,7 @@ For each claim:
 - qualifier: "over" for over / more than / N+, "approx" for about / nearly / around / ranges, "under" for fewer than / under, else "exact".
 - scopeTerms: words that narrow or change what is counted ("global", "direct", "enterprise", "digital marketing professionals"). Empty if none.
 - claimText: one plain sentence restating the claim.
-- excerpt: copy a short contiguous span from the page text EXACTLY, character for character, that contains the value (ideally 5 to 30 words, never more than 300 characters). Do not paraphrase, fix typos, join separate lines or add ellipses. If you cannot quote it exactly, leave the claim out.
+- excerpt: copy a short contiguous span from the page text EXACTLY, character for character, that contains the value (ideally 5 to 30 words, never more than 300 characters). Do not paraphrase, fix typos or add ellipses. The excerpt must include the words that say what the value counts or describes, not the bare number. When a number and its label are on consecutive lines (stat tiles such as "40K+" then "Organizations use the platform"), quote both lines joined by a single space. If you cannot quote it exactly, leave the claim out.
 - sectionHeading: the nearest "## " heading above the excerpt, without the "## ", or null.
 - claimType: "opinion" for self-descriptions that cannot be checked ("the leading platform", "best-in-class"); otherwise "fact". Use metric "awards" for opinions and named awards.
 - asOf: a date only if the page ties this value to a date ("as of 2024", "in 2007", "Q3 2025"), in ISO form (YYYY, YYYY-MM or YYYY-MM-DD). Do not use today's date. Do not guess.

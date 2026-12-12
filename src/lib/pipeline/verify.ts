@@ -21,3 +21,8 @@ export function excerptFound(excerpt: string, pageText: string): boolean {
   if (e.length < 3) return false;
   return normalizeForMatch(pageText).includes(e);
 }
+
+/** An excerpt that is only the value ("40K+") is not evidence of what the value counts. */
+export function excerptHasContext(excerpt: string): boolean {
+  return normalizeForMatch(excerpt).split(" ").filter((w) => /[a-z]{2,}/i.test(w)).length >= 2;
+}

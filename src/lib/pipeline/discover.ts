@@ -142,7 +142,9 @@ const EXCLUDE: [RegExp, string][] = [
 
 const COMPANY = new Set(["about", "about-us", "company", "who-we-are", "our-story", "mission", "history", "investors", "contact", "contact-us"]);
 const LEADERSHIP = new Set(["leadership", "team", "management", "executives", "board", "people", "founders"]);
-const PRESS = new Set(["press", "news", "newsroom", "media", "press-releases", "in-the-news", "press-room"]);
+const PRESS_NAMES = new Set(["press", "news", "newsroom", "media", "press-releases", "in-the-news", "press-room"]);
+/** Press sections go by many names: news-and-press, press-center, media-room, … */
+const PRESS = { has: (seg: string) => PRESS_NAMES.has(seg) || /(^|-)(press|news|newsroom)(-|$)/.test(seg) };
 const CUSTOMER = new Set(["customers", "customer-stories", "case-studies", "awards", "partners"]);
 const PRODUCT = new Set(["platform", "product", "products", "solutions", "features", "pricing", "integrations"]);
 const RESOURCE = new Set(["resources", "research", "reports"]);
