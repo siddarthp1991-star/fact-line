@@ -1,4 +1,5 @@
 import {
+  doublePrecision,
   pgTable,
   text,
   integer,
@@ -103,7 +104,7 @@ export const claims = pgTable(
     subject: text("subject").notNull(),
     metricKey: text("metric_key").notNull(),
     valueRaw: text("value_raw").notNull(),
-    valueNum: real("value_num"),
+    valueNum: doublePrecision("value_num"),
     valueText: text("value_text"),
     qualifier: text("qualifier").notNull().default("exact"),
     scopeTerms: jsonb("scope_terms").$type<string[]>().notNull().default([]),
@@ -152,7 +153,7 @@ export const facts = pgTable(
       .references(() => crawlRuns.id, { onDelete: "cascade" }),
     metricKey: text("metric_key").notNull(),
     status: text("status").notNull(),
-    valueNum: real("value_num"),
+    valueNum: doublePrecision("value_num"),
     valueText: text("value_text"),
     qualifier: text("qualifier").notNull().default("exact"),
     competingValues: jsonb("competing_values").$type<{ valueRaw: string; claimIds: string[] }[]>().notNull().default([]),

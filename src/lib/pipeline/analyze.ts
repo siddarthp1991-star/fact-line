@@ -276,7 +276,8 @@ export function analyze({ runId, sources, claims, now = new Date().toISOString()
   for (const c of onSite) {
     if (c.temporalState !== "possibly_stale" || covered.has(c.id) || corroborated.has(c.id)) continue;
     if ((METRIC_BY_KEY[c.metricKey]?.compare ?? "single") === "list") continue;
-    const label = METRIC_BY_KEY[c.metricKey]?.label ?? c.metricKey;
+    const perSubject = (METRIC_BY_KEY[c.metricKey]?.compare ?? "single") === "per_subject";
+    const label = (METRIC_BY_KEY[c.metricKey]?.label ?? c.metricKey) + (perSubject ? ` (${c.subject})` : "");
     mkIssue(
       "on_site",
       "possibly_stale",

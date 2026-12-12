@@ -236,8 +236,18 @@ async function crawlStage(repo: CrawlRepo, { run, domain }: { run: CrawlRun; dom
       const roleAsName = (x.metricKey === "ceo" || x.metricKey === "cto") && /\b(ceo|cto|chief|officer|founder|president|director)\b/i.test(x.valueRaw);
       // An integration or capability quote must name it (list items such as "Splunk" are fine); other quotes need their label
       const entity = x.metricKey === "integration" || x.metricKey === "capability";
-      const context = entity ? x.excerpt.toLowerCase().includes(x.subject.toLowerCase()) : excerptHasContext(x.excerpt);
-      if (!excerptFound(x.excerpt, f.text) || !context || roleAsName) {
+      // Capabilities are often named differently in the sentence ("Case management" / "manage cases"): a quote
+      // that shares a word of 4+ letters with the name and reads as a phrase is enough
+      const quote = x.excerpt.toLowerCase();
+      const words = x.subject.toLowerCase().match(/[a-z0-9]{4,}/g) ?? [];
+      const context = entity
+        ? quote.includes(x.subject.toLowerCase()) || (excerptHasContext(x.excerpt) && words.some((w) => quote.includes(w.slice(0, 5))))
+        : excerptHasContext(x.excerpt);
+      const found = excerptFound(x.excerpt, f.text);
+      if (!found || !context || roleAsName) {
+        console.log(
+          `[reject] run=${run.id} url=${f.src.url} metric=${x.metricKey} subject=${JSON.stringify(x.subject)} reason=${!found ? "not_verbatim" : roleAsName ? "role_as_name" : "no_label"} excerpt=${JSON.stringify(x.excerpt.slice(0, 120))}`,
+        );
         rejected++;
         continue;
       }
